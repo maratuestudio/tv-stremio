@@ -491,14 +491,32 @@
         } catch (e) { return false; }
     }
 
+    var IP_ATUAL = null, procurando = false;
     function procurarServidor() {
+        if (procurando) return;
+        procurando = true;
         acharServidor(function (ip) {
+            procurando = false;
             if (!ip) { setTimeout(procurarServidor, 60000); return; } // Mac desligado: tenta de novo em 1 min
+            IP_ATUAL = ip;
             SERVIDOR = urlDoIp(ip);
             var tentativas = setInterval(function () { if (apontarServidor()) clearInterval(tentativas); }, 500);
         });
     }
     procurarServidor();
+
+    // A TV fica dias com a página aberta e o IP do Mac muda nesse meio tempo: sem isto o play
+    // chamava o endereço velho e dava "Failed to fetch". A cada 30 s confere o Mac; se calou, varre de novo.
+    setInterval(function () {
+        if (!IP_ATUAL || procurando) return;
+        testarIp(IP_ATUAL, function (ok) {
+            if (ok) { apontarServidor(); return; }
+            relato('servidor ' + IP_ATUAL + ' calou, varrendo');
+            try { localStorage.setItem('tvServidorIP', IP_ATUAL); } catch (e) {}
+            IP_ATUAL = null;
+            procurarServidor();
+        });
+    }, 30000);
 
     relato('pronto');
 })();
